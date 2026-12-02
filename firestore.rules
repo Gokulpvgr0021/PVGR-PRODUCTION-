@@ -1,0 +1,29 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn(){ return request.auth != null; }
+    function prof(){ return get(/databases/$(db)/documents/users/$(request.auth.uid)).data; }
+    function isAdmin(){ return signedIn() && exists(/databases/$(db)/documents/users/$(request.auth.uid)) && prof().role == 'admin'; }
+    function isStaff(){ return signedIn() && exists(/databases/$(db)/documents/users/$(request.auth.uid)) && prof().role == 'staff'; }
+    function validEntry(){
+      let d = request.resource.data;
+      return d.rolls is number && d.rolls >= 1 && d.meters is number && d.meters > 0
+        && d.style is string && d.style.size() > 0 && d.status in ['PROCESS','FINISHED'];
+    }
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow write: if isAdmin();
+    }
+    match /settings/{id} { allow read: if signedIn(); allow write: if isAdmin(); }
+    match /staff/{id} {
+      allow read: if isAdmin() || (isStaff() && prof().staffId == id);
+      allow create, update: if isAdmin();
+      allow delete: if false;            // soft-delete only (deleted:true)
+    }
+    match /production/{id} {
+      allow read: if isAdmin() || (isStaff() && resource.data.staffId == prof().staffId);
+      allow create, update: if isAdmin() && validEntry();
+      allow delete: if false;            // records are never hard-deleted
+    }
+  }
+}
