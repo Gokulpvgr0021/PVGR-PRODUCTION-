@@ -1,0 +1,7 @@
+{
+  "appId": "com.pvgr.productionhub",
+  "appName": "PVGR Production Hub",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": { "allowMixedContent": false }
+}
